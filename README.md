@@ -1,3 +1,6 @@
+The Android APP can be found in "dist" "Work-Rotation.apk"
+to install the Android app you will need to enable "install apps from unknown sources" on your phone.  navigate to the .apk and click it.  click the "view raw" button that is in blue.  click download. click download anyway after it tells you it may be harmful.  click open.  click install.  it will ask you to scan the file.  scan it and click install again.  when it's done click run.  there is a how to button in the app but it is pretty self explanatory.  for apple users... too bad.  apple is dumb and doesn't allow apps.  you will need to slum it in the browser version. 
+
 # Work Rotation & Pay Estimator
 
 An interactive calendar for a 28/28 or 21/21 work rotation, with a pay estimate from your hourly rate.
