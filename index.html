@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Work Rotation &amp; Pay Estimator</title>
+<style>
+/* Work rotation & pay estimator: a 28/28 or 21/21 rotation calendar with a pay estimate.
+   Blue at work, blank home, orange travel, green holiday, blue/green split = holiday worked.
+   Tap a day to cycle it. Everything is saved in the browser / on the phone (localStorage). */
+:root{color-scheme:light dark;
+  --bg:#ffffff;--card:#f4f6f9;--ink:#14171c;--ink2:#5b6472;--line:#e2e6ec;--accent:#257de0;
+  --work:#257de0;--trav:#e8641f;--hol:#0f8a2a}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1116;--card:#171b22;--ink:#eef1f5;--ink2:#9aa4b2;--line:#262c36;--accent:#338ced;--work:#338ced;--trav:#e76624;--hol:#16a34a}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-tap-highlight-color:transparent}
+main{max-width:1000px;margin:0 auto;padding:18px 16px 48px}
+h1{font-size:15px;font-weight:600;color:var(--ink2);margin:0 0 4px}
+.big{font-size:clamp(30px,9vw,44px);font-weight:800;line-height:1.05}
+.sub{color:var(--ink2);margin-top:6px}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;color:#fff;margin-bottom:10px}
+h2{font-size:20px;margin:28px 0 10px}
+.card{background:var(--card);border-radius:16px;padding:14px}
+.yr{display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+.yr button.step{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:24px;line-height:1}
+.yr button.step:disabled{opacity:.35}
+.yr .now{font-size:28px;font-weight:800;min-width:72px;text-align:center;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--ink2);margin:0 0 10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
+.hint{font-size:14px;color:var(--ink2);margin:0 0 12px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin:0 0 18px;font-size:15px}
+.ctl input[type=date]{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button.link{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;min-height:44px;padding:0}
+.months{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:24px 28px}
+.m h3{margin:0 0 6px;font-size:17px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wk span{text-align:center;font-size:12px;color:var(--ink2)}
+.wk i{font-style:normal;text-align:center;font-size:15px;line-height:40px;border-radius:9px;font-variant-numeric:tabular-nums;position:relative;user-select:none}
+.wk i[data-d]{cursor:pointer}
+.w{background:var(--work)!important;color:#fff}
+.t{background:var(--trav)!important;color:#fff;font-weight:700}
+.H{background:var(--hol)!important;color:#fff;font-weight:700}
+.W{background:linear-gradient(135deg,var(--work) 0 calc(50% - 1px),var(--bg) calc(50% - 1px) calc(50% + 1px),var(--hol) calc(50% + 1px))!important;color:#fff;font-weight:700}
+.T{background:linear-gradient(135deg,var(--trav) 0 calc(50% - 1px),var(--bg) calc(50% - 1px) calc(50% + 1px),var(--hol) calc(50% + 1px))!important;color:#fff;font-weight:700}
+.wk i.W,.wk i.T,.wk i.H{text-shadow:0 0 3px rgba(0,0,0,.55)}
+.wk i.ed::before{content:'';position:absolute;bottom:4px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:currentColor;opacity:.85}
+.wk i.today{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)}
+.trips{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.trips li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.trips b{font-size:17px;white-space:nowrap}.trips span{color:var(--ink2);font-size:14px}.trips .n{text-align:right;white-space:nowrap}
+.tip{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;transition:.2s;background:var(--ink);color:var(--bg);
+  padding:10px 16px;border-radius:12px;font-size:15px;max-width:calc(100% - 32px);text-align:center;pointer-events:none;z-index:5}
+.tip.on{opacity:1;transform:translate(-50%,0)}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;padding:20px;z-index:9}
+.dlg.on{display:flex}.dlg .card{max-width:360px;background:var(--bg)}
+.dlg .row{display:flex;gap:16px;justify-content:flex-end;margin-top:10px}
+.foot{margin-top:30px;font-size:13px;color:var(--ink2)}
+:root{--sick:#e2457a;--pto:#7c5ce6;--ot:#e0a106}
+.notes{display:grid;gap:8px;margin-top:16px}
+.note{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--card);font-size:15px;line-height:1.35}
+.note i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px}
+.note b{font-weight:700}.note.warn{box-shadow:inset 0 0 0 1.5px #d97706}
+.note small{display:block;color:var(--ink2);font-size:13px}
+.wk i .lv{position:absolute;top:3px;right:3px;display:flex;gap:2px}
+.wk i .lv b{width:7px;height:7px;border-radius:50%;box-shadow:0 0 0 1.5px var(--bg)}
+.checks{display:grid;gap:4px;margin:14px 0 0}
+.checks label{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:44px;font-size:16px;font-weight:600}
+.checks input{width:22px;height:22px;accent-color:var(--accent)}
+.checks span{flex-basis:100%;padding-left:32px;margin-top:-10px;font-size:13px;font-weight:400;color:var(--ink2)}
+.lvRow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0}
+.lvRow span{display:flex;align-items:center;gap:8px}.lvRow i{width:10px;height:10px;border-radius:50%}
+.lvRow input{font:inherit;font-size:18px;width:100px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quick button{font:inherit;font-size:14px;min-height:38px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:0;background:none;color:var(--ink)}
+.seg button.on{background:var(--ink);color:var(--bg);font-weight:700}
+.inc .incTop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px}
+.incBig{font-size:clamp(32px,10vw,44px);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.rate{display:flex;flex-direction:column;font-size:13px;color:var(--ink2)}
+.rate span{display:flex;align-items:center;gap:4px;font-size:20px;color:var(--ink)}
+.rate input{font:inherit;font-size:20px;font-weight:700;width:110px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.incBar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:16px 0 6px;background:var(--line)}
+.incBar i{display:block;height:100%}
+.incT{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}
+.incT td{padding:8px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.incT td+td{text-align:right;white-space:nowrap;padding-left:10px}
+.incT tr.tot td{font-weight:800;border-bottom:0}
+.incT .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Work rotation &amp; pay estimator</h1>
+  <section id="status"></section>
+  <section class="notes" id="notes" aria-live="polite"></section>
+
+  <div class="yr">
+    <button class="step" id="prev" aria-label="Previous year">▼</button>
+    <span class="now" id="yr"></span>
+    <button class="step" id="next" aria-label="Next year">▲</button>
+    <button class="link" id="thisYr" style="margin-left:auto">Back to this year</button>
+  </div>
+  <div class="legend">
+    <span><i class="w"></i>At work</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--ink2)"></i>Home</span>
+    <span><i class="t"></i>Travel day</span><span><i class="H"></i>Holiday</span><span><i class="W"></i>Holiday at work</span>
+    <span><i style="background:var(--sick);border-radius:50%;width:10px;height:10px"></i>Sick time</span><span><i style="background:var(--pto);border-radius:50%;width:10px;height:10px"></i>Paid time off</span>
+  </div>
+  <div class="ctl" style="margin-bottom:8px">
+    <span style="color:var(--ink2);font-size:14px">Tap a day to</span>
+    <div class="seg" id="mode" role="group" aria-label="What tapping a day does">
+      <button data-m="day">Change the day</button><button data-m="leave">Add sick / PTO</button>
+    </div>
+  </div>
+  <p class="hint" id="modeHint"></p>
+  <div class="ctl">
+    <div class="seg" id="rot" role="group" aria-label="Rotation length">
+      <button data-r="28">28 on / 28 off</button><button data-r="21">21 on / 21 off</button>
+    </div>
+    <label>Travel out <input type="date" id="anchor"> <span id="every"></span></label>
+    <button class="link" id="undo"></button>
+  </div>
+  <div class="months" id="months"></div>
+
+  <h2 id="tripsH">Trips</h2>
+  <ul class="trips" id="trips"></ul>
+
+  <h2 id="incH">Projected income</h2>
+  <div class="card inc">
+    <div class="incTop">
+      <div><div class="incBig" id="incTotal"></div><div class="sub" id="incSub"></div></div>
+      <label class="rate">Hourly rate<span><b>$</b><input type="number" id="rate" inputmode="decimal" step="0.01" min="0"></span></label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="allSick"> Use all sick time <span>40 hrs a year</span></label>
+      <label><input type="checkbox" id="allPto"> Use all paid time off <span>160 hrs a year · 3.07 hrs earned per week</span></label>
+      <label><input type="checkbox" id="otOn"> Overtime <span>time and a half for hours worked past 40 in a week (Sunday–Saturday)</span></label>
+    </div>
+    <div class="incBar" id="incBar"></div>
+    <table class="incT" id="incT"></table>
+    <p class="hint" style="margin:10px 0 0">Work day 12 hrs · travel day 8 hrs · holiday 8 hrs, paid whether you work it or not (holiday at work = 20 hrs, holiday on a travel day = 16 hrs). Before taxes.</p>
+    <p class="hint" id="otHint" style="margin:6px 0 0">Overtime: work, travel and extra hours count toward 40 a week; every hour past 40 is paid time and a half. A 7-day, 12-hour week is 84 hrs: 40 regular + 44 overtime. Holiday, sick and PTO pay are straight time and don't count toward the 40.</p>
+  </div>
+  <p class="foot">Everything you enter stays in this browser or on this phone; nothing is sent anywhere. Pay figures are estimates before taxes. <a href="https://github.com/VaioHaZZard/Work-Rotation-and-Pay-Estimator" style="color:var(--accent)">Source and Android app</a></p>
+</main>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+<div class="dlg" id="lv"><div class="card">
+  <div id="lvTitle" style="font-weight:800;font-size:18px"></div>
+  <div id="lvDay" class="sub" style="margin:2px 0 12px"></div>
+  <label class="lvRow"><span><i style="background:var(--sick)"></i>Sick hours</span><input type="number" id="lvSick" inputmode="decimal" step="0.5" min="0" placeholder="0"></label>
+  <label class="lvRow"><span><i style="background:var(--pto)"></i>PTO hours</span><input type="number" id="lvPto" inputmode="decimal" step="0.5" min="0" placeholder="0"></label>
+  <label class="lvRow" id="lvXrow"><span><i style="background:var(--ot)"></i>Extra hours worked</span><input type="number" id="lvX" inputmode="decimal" step="0.5" min="0" placeholder="0"></label>
+  <div class="quick"><button data-q="x:4" class="qx">Extra 4</button><button data-q="x:2" class="qx">Extra 2</button><button data-q="sick:12">Sick 12</button><button data-q="sick:8">Sick 8</button><button data-q="pto:12">PTO 12</button><button data-q="pto:8">PTO 8</button></div>
+  <div id="lvBal" class="hint" style="margin:10px 0 0"></div>
+  <div class="row"><button class="link" id="lvClear">Clear day</button><span style="flex:1"></span><button class="link" id="lvNo">Cancel</button><button class="link" id="lvYes">Save</button></div>
+</div></div>
+<div class="dlg" id="dlg"><div class="card"><div id="dlgText"></div><div class="row"><button class="link" id="dlgNo">Cancel</button><button class="link" id="dlgYes">Undo them</button></div></div></div>
+<script>
+{
+// ---------- a blank start: nothing personal is stored in this file ----------
+// Everything you enter is saved in this browser (or on this phone) only; nothing is sent anywhere.
+
+// ---------- dates (local, noon, never UTC) ----------
+const DAY = 864e5, pad = n => String(n).padStart(2, '0');
+const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const day = s => new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10), 12);
+const add = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12);
+const diff = (a, b) => Math.round((b - a) / DAY);
+const fmt = (d, o) => d.toLocaleDateString('en-US', o || { weekday: 'short', month: 'short', day: 'numeric' });
+const now = new Date(), TODAY = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
+const $ = s => document.querySelector(s);
+const FIRST_YEAR = TODAY.getFullYear() - 1;                                  // look back one year; no last year
+const DEFAULT_ANCHOR = key(add(TODAY, (7 - TODAY.getDay()) % 7 || 7));         // next Sunday until you pick your own date
+
+// holidays: a typical US company pattern (New Year's, Memorial Day, July 4, Labor Day,
+// Thanksgiving + the Friday after, and the Christmas week). Tap a day to add or remove one.
+function expected(y) {
+  const D = (m, d) => new Date(y, m, d, 12);
+  const obs = d => d.getDay() === 6 ? add(d, -1) : d.getDay() === 0 ? add(d, 1) : d;
+  const nth = (m, wd, n) => D(m, 1 + (wd - D(m, 1).getDay() + 7) % 7 + (n - 1) * 7);
+  const lastMon = m => { const e = D(m + 1, 0); return D(m, e.getDate() - (e.getDay() + 6) % 7); };
+  const tg = nth(10, 4, 4), xmas = obs(D(11, 25)), mon = add(xmas, 1 - xmas.getDay());
+  return [[key(D(0, 1)), "New Year's Day"], [key(lastMon(4)), 'Memorial Day'], [key(obs(D(6, 4))), 'Independence Day'], [key(nth(8, 1, 1)), 'Labor Day'],
+    [key(tg), 'Thanksgiving'], [key(add(tg, 1)), 'Day after Thanksgiving'],
+    ...[0, 1, 2, 3, 4].map(i => [key(add(mon, i)), +add(mon, i) === +xmas ? 'Christmas' : 'Holiday week'])];
+}
+// holidays are worked out a year at a time, as you scroll to it (no end year)
+const HOL = new Map(), holDone = new Set();
+function holName(k) {
+  const y = +k.slice(0, 4);
+  if (!holDone.has(y)) {
+    holDone.add(y);
+    expected(y).forEach(([d, n]) => HOL.set(d, n));
+  }
+  return HOL.get(k);
+}
+
+// ---------- saved state ----------
+const SKEY = 'work-rotation-v1';
+let S;
+try { S = JSON.parse(localStorage.getItem(SKEY)); } catch (e) { S = null; }
+if (!S) S = { anchor: DEFAULT_ANCHOR, edits: {}, fresh: true };
+if (S.rot !== 21) S.rot = 28;                    // days on (and off) per rotation
+if (typeof S.rate !== 'number') S.rate = 0;      // hourly rate: enter your own
+if (!S.leave) S.leave = {};                      // { 'YYYY-MM-DD': { s: sick hrs, p: PTO hrs } }
+S.allSick = !!S.allSick; S.allPto = !!S.allPto;  // "use all" boxes
+S.ot = !!S.ot;                                   // overtime: time and a half past 40 hrs a week
+const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (e) {} };
+save();
+
+// ---------- the day plan ----------
+function base(k) {   // 'work' | 'travel' | 'home'
+  // travel out (day 0), R work days, travel home (day R+1), then home until the next cycle of 2R days
+  const R = S.rot, off = ((diff(day(S.anchor), day(k)) % (2 * R)) + 2 * R) % (2 * R);
+  return off === 0 || off === R + 1 ? 'travel' : off <= R ? 'work' : 'home';
+}
+// hours paid: work 12, travel 8, holiday +8 (so holiday at work = 20, holiday on a travel day = 16)
+const HRS = { work: 12, travel: 8, home: 0 }, HOL_HRS = 8;
+const hoursOf = k => HRS[kind(k)] + (isHol(k) ? HOL_HRS : 0);
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+
+// ---------- sick time and paid time off ----------
+// Sick: 40 hrs a year. PTO: 3.07 hrs earned per week, 160 hrs a year.
+const SICK_YR = 40, PTO_WK = 3.07, PTO_YR = 160;
+const lvOf = k => S.leave[k] || {};
+const nice = h => Math.round(h * 100) / 100;
+function leaveYear(y, upTo) {   // hours you entered on days in year y (up to a date if given)
+  let s = 0, p = 0, sd = 0, pd = 0;
+  for (const [k, v] of Object.entries(S.leave)) {
+    if (+k.slice(0, 4) !== y || (upTo && day(k) > upTo)) continue;
+    if (v.s) { s += v.s; sd++; } if (v.p) { p += v.p; pd++; }
+  }
+  return { s, p, sd, pd };
+}
+// PTO earned by a date: 3.07 hrs for each full week of the year so far, at most 160
+const ptoEarned = (y, d) => d.getFullYear() > y ? PTO_YR : d.getFullYear() < y ? 0 : Math.min(PTO_YR, PTO_WK * Math.floor(diff(new Date(y, 0, 1, 12), d) / 7));
+// hours paid for the year: "use all" counts the full amount, otherwise the hours you entered
+// ---------- overtime ----------
+// Time and a half for hours worked past 40 in a Sunday–Saturday week. Work days (12 hrs), travel days (8 hrs)
+// and extra hours you enter count toward the 40; holiday, sick and PTO pay don't (they're paid, not worked).
+const extraOf = k => S.ot ? (lvOf(k).x || 0) : 0;
+const workedOf = k => HRS[kind(k)] + extraOf(k);
+function otYear(y) {
+  let all = 0, past = 0, wk = 0;
+  const jan1 = new Date(y, 0, 1, 12);
+  for (let d = add(jan1, -jan1.getDay()); d.getFullYear() <= y; d = add(d, 1)) {
+    if (d.getDay() === 0) wk = 0;
+    const before = wk; wk += workedOf(key(d));
+    const o = Math.max(0, wk - 40) - Math.max(0, before - 40);   // this day's hours past 40 for the week
+    if (d.getFullYear() === y) { all += o; if (d <= TODAY) past += o; }
+  }
+  return { all, past };
+}
+const sickPaid = y => S.allSick ? SICK_YR : leaveYear(y).s;
+const ptoPaid = y => S.allPto ? PTO_YR : leaveYear(y).p;
+const kind = k => (S.edits[k] && S.edits[k].k) || base(k);
+const isHol = k => { const e = S.edits[k]; return e && 'hol' in e ? e.hol : !!holName(k); };
+const away = k => kind(k) !== 'home';
+const cls = k => { const c = { work: 'w', travel: 't', home: 'h' }[kind(k)]; return isHol(k) ? c.toUpperCase() : c === 'h' ? '' : c; };
+const desc = k => `${fmt(day(k), { weekday: 'long', month: 'short', day: 'numeric' })} · ${{ work: 'At work', travel: 'Travel day', home: 'Home' }[kind(k)]}` +
+  (isHol(k) ? ` · Paid holiday: ${holName(k) || 'you added'}` : '') + (hoursOf(k) ? ` · ${hoursOf(k)} hrs` : '') + (lvOf(k).s ? ` · Sick ${lvOf(k).s} hrs` : '') + (lvOf(k).p ? ` · PTO ${lvOf(k).p} hrs` : '') + (extraOf(k) ? ` · Extra ${extraOf(k)} hrs` : '') + (S.edits[k] ? ' · changed' : '');
+
+const CYCLE = [{ k: 'work', hol: false }, { k: 'home', hol: false }, { k: 'travel', hol: false }, { k: 'home', hol: true }, { k: 'work', hol: true }];
+function cycle(k) {
+  const old = S.edits[k]; delete S.edits[k];
+  const bk = base(k), bh = !!holName(k);
+  const ck = old && old.k ? old.k : bk, ch = old && 'hol' in old ? old.hol : bh;
+  const nx = CYCLE[(CYCLE.findIndex(x => x.k === ck && x.hol === ch) + 1) % CYCLE.length];
+  const o = {};
+  if (nx.k !== bk) o.k = nx.k;
+  if (nx.hol !== bh) o.hol = nx.hol;
+  if (Object.keys(o).length) S.edits[k] = o;
+  save();
+}
+
+// trips = runs of work/travel days
+function tripsIn(from, to) {
+  const out = []; let cur = null;
+  for (let d = add(from, -60); d <= add(to, 60); d = add(d, 1)) {
+    const k = key(d);
+    if (away(k)) { if (!cur) cur = { s: d, e: d }; else cur.e = d; }
+    else if (cur) { out.push(cur); cur = null; }
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+// ---------- render ----------
+let year = Math.max(FIRST_YEAR, TODAY.getFullYear()), mode = 'day';   // mode: what tapping a day does
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const inN = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${n} days`;
+
+function render() {
+  // status
+  const T = tripsIn(TODAY, add(TODAY, 400));
+  const cur = T.find(t => t.s <= TODAY && TODAY <= t.e), nx = T.find(t => t.s > TODAY);
+  $('#status').innerHTML = cur
+    ? `<span class="pill" style="background:var(--work)">On hitch</span><div class="big">Home ${esc(fmt(cur.e))}</div><div class="sub">${inN(diff(TODAY, cur.e))} · day ${diff(cur.s, TODAY) + 1} of ${diff(cur.s, cur.e) + 1}</div>`
+    : nx ? `<span class="pill" style="background:var(--hol)">Home</span><div class="big">Back to work ${esc(fmt(nx.s))}</div><div class="sub">${inN(diff(TODAY, nx.s))} · that trip ends ${esc(fmt(nx.e))}</div>`
+    : '<div class="big">No trips planned</div>';
+
+  // notices: sick time and PTO for this year
+  const ty = TODAY.getFullYear(), lt = leaveYear(ty), ltNow = leaveYear(ty, TODAY), earned = ptoEarned(ty, TODAY), rate0 = S.rate || 0;
+  const notes = [];
+  if (S.allSick) notes.push(['var(--sick)', `<b>Sick time:</b> cashing in all ${SICK_YR} hrs for ${ty} (${money(SICK_YR * rate0)})`, '']);
+  else {
+    const left = SICK_YR - lt.s;
+    notes.push(['var(--sick)', left >= 0 ? `<b>Sick time:</b> ${nice(left)} of ${SICK_YR} hrs left for ${ty}` : `<b>Sick time:</b> ${nice(-left)} hrs over the ${SICK_YR} for ${ty}`,
+      `${nice(lt.s)} hrs claimed on ${lt.sd} day${lt.sd === 1 ? '' : 's'} · tick “Use all sick time” to count all ${SICK_YR} hrs`, left < 0]);
+  }
+  if (S.allPto) notes.push(['var(--pto)', `<b>Paid time off:</b> counting all ${PTO_YR} hrs for ${ty} (${money(PTO_YR * rate0)})`, '']);
+  else {
+    const avail = earned - ltNow.p, planned = lt.p - ltNow.p;
+    notes.push(['var(--pto)', avail >= 0 ? `<b>Paid time off:</b> ${nice(avail)} hrs available now` : `<b>Paid time off:</b> ${nice(-avail)} hrs more than you've earned so far`,
+      `${nice(earned)} hrs earned so far in ${ty} (${PTO_WK}/week) · ${nice(ltNow.p)} claimed${planned ? ` · ${nice(planned)} planned later` : ''} · ${nice(PTO_YR - lt.p)} of ${PTO_YR} left for the year`, avail < 0]);
+  }
+  // getting started: shown until a travel-out date and a rate are set
+  if (!S.rate) notes.unshift(['var(--accent)', '<b>Enter your hourly rate</b> in Projected income at the bottom to see your pay.', '']);
+  if (S.fresh) notes.unshift(['var(--accent)', `<b>Set up your rotation:</b> pick 28 or 21 days and the Sunday you next travel out (below the year). It's set to ${fmt(day(S.anchor))} for now.`, '']);
+  $('#notes').innerHTML = notes.map(([col, main, small, warn]) => `<div class="note${warn ? ' warn' : ''}"><i style="background:${col}"></i><div>${main}${small ? `<small>${small}</small>` : ''}</div></div>`).join('');
+  document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
+  $('#modeHint').innerHTML = mode === 'day'
+    ? '<b>Change the day:</b> each tap goes at work → home → travel → holiday at home → holiday worked → at work. A dot at the bottom marks days you changed. Holiday pay counts whether you work it or not.'
+    : S.ot ? '<b>Add sick / PTO / extra hours:</b> tap a day and enter the hours. Pink, purple and amber dots mark sick, PTO and extra hours.'
+    : '<b>Add sick / PTO:</b> tap the day you want to claim it on and enter the hours. Pink and purple dots mark those days.';
+  $('#mode [data-m="leave"]').textContent = S.ot ? 'Add sick / PTO / extra hrs' : 'Add sick / PTO';
+
+  // year controls
+  $('#yr').textContent = year;
+  $('#prev').disabled = year <= FIRST_YEAR;
+  $('#thisYr').style.visibility = year === TODAY.getFullYear() ? 'hidden' : 'visible';
+  $('#anchor').value = S.anchor;
+  document.querySelectorAll('#rot button').forEach(b => b.classList.toggle('on', +b.dataset.r === S.rot));
+  $('#every').textContent = `then every ${S.rot * 2 / 7} weeks`;
+  const n = Object.keys(S.edits).length;
+  $('#undo').textContent = `Undo my changes (${n})`; $('#undo').style.display = n ? '' : 'none';
+
+  // months
+  const MON = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const tk = key(TODAY);
+  $('#months').innerHTML = MON.map((mn, m) => {
+    const first = new Date(year, m, 1, 12), dn = new Date(year, m + 1, 0).getDate();
+    let cells = ['S','M','T','W','T','F','S'].map(x => `<span>${x}</span>`).join('') + '<i></i>'.repeat(first.getDay()), wd = 0, mh = 0;
+    for (let dd = 1; dd <= dn; dd++) {
+      const k = key(new Date(year, m, dd, 12)), c = cls(k);
+      if (kind(k) === 'work') wd++;
+      const lv = lvOf(k);
+      mh += hoursOf(k) + (lv.s || 0) + (lv.p || 0) + extraOf(k);
+      const dots = (lv.s ? '<b style="background:var(--sick)"></b>' : '') + (lv.p ? '<b style="background:var(--pto)"></b>' : '') + (extraOf(k) ? '<b style="background:var(--ot)"></b>' : '');
+      cells += `<i data-d="${k}" class="${c}${S.edits[k] ? ' ed' : ''}${k === tk ? ' today' : ''}">${dd}${dots ? `<span class="lv">${dots}</span>` : ''}</i>`;
+    }
+    return `<div class="m"><h3>${mn} <span style="font-weight:400;font-size:13px;color:var(--ink2)">${wd ? wd + ' work days · ' : ''}${mh ? mh + ' hrs' : 'off'}</span></h3><div class="wk">${cells}</div></div>`;
+  }).join('');
+
+  // trips touching this year
+  const Y = tripsIn(new Date(year, 0, 1, 12), new Date(year, 11, 31, 12)).filter(t => t.e.getFullYear() >= year && t.s.getFullYear() <= year);
+  $('#tripsH').textContent = `Trips in ${year}`;
+  $('#trips').innerHTML = Y.map(t => {
+    let h = 0; for (let d = t.s; d <= t.e; d = add(d, 1)) if (isHol(key(d))) h++;
+    const st = t.e < TODAY ? 'done' : t.s <= TODAY ? 'now' : inN(diff(TODAY, t.s));
+    return `<li><b>${esc(fmt(t.s))} → ${esc(fmt(t.e))}</b><span class="n">${diff(t.s, t.e) + 1} days</span><span>${st}</span><span class="n">${h ? `${h} holiday${h > 1 ? 's' : ''} at work` : ''}</span></li>`;
+  }).join('') || '<li><span>No trips</span></li>';
+
+  // projected income for the year shown
+  const c = { work: 0, travel: 0, hol: 0, holWork: 0, holTravel: 0 }; let hrs = 0, past = 0, xh = 0, xd = 0;
+  for (let d = new Date(year, 0, 1, 12); d.getFullYear() === year; d = add(d, 1)) {
+    const k = key(d), kd = kind(k), x = extraOf(k), h = hoursOf(k) + x;
+    if (kd === 'work') c.work++; else if (kd === 'travel') c.travel++;
+    if (isHol(k)) { c.hol++; if (kd === 'work') c.holWork++; if (kd === 'travel') c.holTravel++; }
+    if (x) { xh += x; xd++; }
+    hrs += h; if (d <= TODAY) past += h;
+  }
+  // sick and PTO: the full amount when "use all" is ticked (paid by year end), else the hours you entered on days
+  const ly = leaveYear(year), lyNow = leaveYear(year, TODAY), sk = sickPaid(year), pt = ptoPaid(year);
+  hrs += sk + pt; past += (S.allSick ? 0 : lyNow.s) + (S.allPto ? 0 : lyNow.p);
+  const rate = S.rate || 0, ot = S.ot ? otYear(year) : { all: 0, past: 0 };
+  const pay = hrs * rate + ot.all * rate / 2, payPast = past * rate + ot.past * rate / 2;   // overtime adds the extra half
+  const part = [
+    ['Work days', c.work, 12, 'var(--work)'], ['Travel days', c.travel, 8, 'var(--trav)'], ['Holidays', c.hol, HOL_HRS, 'var(--hol)'],
+    ...(S.ot ? [['Extra hours', 1, xh, 'var(--ot)', `${xd} day${xd === 1 ? '' : 's'} entered`]] : []),
+    ['Sick time', 1, sk, 'var(--sick)', S.allSick ? `all ${SICK_YR} hrs` : `${ly.sd} day${ly.sd === 1 ? '' : 's'} entered`],
+    ['Paid time off', 1, pt, 'var(--pto)', S.allPto ? `all ${PTO_YR} hrs` : `${ly.pd} day${ly.pd === 1 ? '' : 's'} entered`]];
+  $('#allSick').checked = S.allSick; $('#allPto').checked = S.allPto; $('#otOn').checked = S.ot;
+  $('#incH').textContent = `Projected income, ${year}`;
+  $('#rate').value = S.rate;
+  $('#incTotal').textContent = rate ? money(pay) : 'Enter your rate';
+  $('#incSub').textContent = `${hrs.toLocaleString('en-US')} hrs × $${rate.toFixed(2)}/hr` +
+    (S.ot ? `, ${nice(ot.all).toLocaleString('en-US')} of them at time and a half ($${(rate * 1.5).toFixed(2)})` : '') +
+    (year === TODAY.getFullYear() ? ` · ${money(payPast)} through today, ${money(pay - payPast)} still to come` : '');
+  $('#otHint').style.display = S.ot ? '' : 'none';
+  $('#incBar').innerHTML = hrs ? part.map(([, n, h, col]) => `<i style="width:${n * h / hrs * 100}%;background:${col}"></i>`).join('') : '';
+  $('#incT').innerHTML = part.map(([lbl, n, h, col, note]) =>
+    `<tr><td><span class="sw" style="background:${col}"></span>${lbl}${note ? ` <span style="color:var(--ink2)">(${note})</span>` : `: ${n} × ${h} hrs`}${lbl === 'Holidays' && (c.holWork || c.holTravel) ? ` <span style="color:var(--ink2)">(${[c.holWork ? c.holWork + ' at work' : '', c.holTravel ? c.holTravel + ' travelling' : ''].filter(Boolean).join(', ')})</span>` : ''}</td><td>${(n * h).toLocaleString('en-US')} hrs</td><td>${money(n * h * rate)}</td></tr>`).join('') +
+    (S.ot ? `<tr><td><span class="sw" style="background:var(--ot)"></span>Overtime: the extra half on hours past 40 a week</td><td>${nice(ot.all).toLocaleString('en-US')} hrs × ½</td><td>${money(ot.all * rate / 2)}</td></tr>` : '') +
+    `<tr class="tot"><td>Total</td><td>${hrs.toLocaleString('en-US')} hrs</td><td>${money(pay)}</td></tr>`;
+}
+
+// ---------- events ----------
+let tipT;
+const tip = s => { $('#tip').textContent = s; $('#tip').classList.add('on'); clearTimeout(tipT); tipT = setTimeout(() => $('#tip').classList.remove('on'), 2600); };
+$('#months').addEventListener('click', e => {
+  const c = e.target.closest('i[data-d]'); if (!c) return;
+  if (mode === 'leave') { openLeave(c.dataset.d); return; }
+  cycle(c.dataset.d); render(); tip(desc(c.dataset.d));
+});
+$('#mode').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; render(); } });
+$('#allSick').onchange = e => { S.allSick = e.target.checked; save(); render(); };
+$('#allPto').onchange = e => { S.allPto = e.target.checked; save(); render(); };
+$('#otOn').onchange = e => { S.ot = e.target.checked; save(); render();
+  if (S.ot) tip('Overtime on: tap “Add sick / PTO / extra hrs” above the calendar to add extra hours to a day'); };
+
+// sick / PTO hours on one day
+let lvDay = null;
+function openLeave(k) {
+  lvDay = k; const v = lvOf(k), y = +k.slice(0, 4), l = leaveYear(y);
+  $('#lvTitle').textContent = S.ot ? 'Sick time / PTO / extra hours' : 'Sick time / PTO';
+  $('#lvXrow').style.display = S.ot ? '' : 'none';
+  document.querySelectorAll('#lv .qx').forEach(b => b.style.display = S.ot ? '' : 'none');
+  $('#lvX').value = v.x || '';
+  $('#lvDay').textContent = desc(k).split(' · Sick')[0].split(' · PTO')[0];
+  $('#lvSick').value = v.s || ''; $('#lvPto').value = v.p || '';
+  $('#lvBal').textContent = `${y}: ${nice(l.s)} of ${SICK_YR} sick hrs and ${nice(l.p)} of ${PTO_YR} PTO hrs entered so far.`;
+  $('#lv').classList.add('on');
+}
+const closeLeave = () => { $('#lv').classList.remove('on'); lvDay = null; };
+$('#lv').querySelector('.quick').addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return;
+  const [t, h] = b.dataset.q.split(':'); $({ sick: '#lvSick', pto: '#lvPto', x: '#lvX' }[t]).value = h; });
+$('#lvNo').onclick = closeLeave;
+$('#lvClear').onclick = () => { delete S.leave[lvDay]; save(); closeLeave(); render(); };
+$('#lvYes').onclick = () => {
+  const num = id => Math.max(0, parseFloat($(id).value) || 0), k = lvDay;
+  const s = num('#lvSick'), p = num('#lvPto'), x = S.ot ? num('#lvX') : (lvOf(k).x || 0);   // extra hours kept if overtime is off
+  if (s || p || x) S.leave[k] = Object.assign({}, s ? { s: nice(s) } : {}, p ? { p: nice(p) } : {}, x ? { x: nice(x) } : {}); else delete S.leave[k];
+  save(); closeLeave(); render();
+  const said = [s ? `sick ${nice(s)} hrs` : '', p ? `PTO ${nice(p)} hrs` : '', S.ot && x ? `extra ${nice(x)} hrs` : ''].filter(Boolean).join(', ');
+  tip(said ? `${fmt(day(k))}: ${said}` : `${fmt(day(k))}: cleared`);
+};
+$('#prev').onclick = () => { if (year > FIRST_YEAR) { year--; render(); } };
+$('#next').onclick = () => { year++; render(); };
+$('#thisYr').onclick = () => { year = Math.max(FIRST_YEAR, TODAY.getFullYear()); render(); };
+$('#anchor').onchange = e => { const v = e.target.value; if (/^\d{4}-\d\d-\d\d$/.test(v)) { S.anchor = v; delete S.fresh; save(); render(); tip(`Rotation now starts ${fmt(day(v))}, every ${S.rot * 2 / 7} weeks`); } };
+$('#rot').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (!b || +b.dataset.r === S.rot) return;
+  S.rot = +b.dataset.r; save(); render(); tip(`${S.rot} on / ${S.rot} off from ${fmt(day(S.anchor))}`); });
+$('#rate').onchange = e => { const v = parseFloat(e.target.value); if (v >= 0) { S.rate = Math.round(v * 100) / 100; save(); render(); } };
+$('#undo').onclick = () => { $('#dlgText').textContent = `Undo all ${Object.keys(S.edits).length} days you changed?`; $('#dlg').classList.add('on'); };
+$('#dlgNo').onclick = () => $('#dlg').classList.remove('on');
+$('#dlgYes').onclick = () => { S.edits = {}; save(); $('#dlg').classList.remove('on'); render(); };
+
+render();
+}
+</script>
+</body>
+</html>
