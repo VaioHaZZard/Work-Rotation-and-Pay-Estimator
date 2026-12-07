@@ -57,7 +57,19 @@ button.link{border:0;background:none;color:var(--accent);font:inherit;font-weigh
 .dlg .row{display:flex;gap:16px;justify-content:flex-end;margin-top:10px}
 .foot{margin-top:30px;font-size:13px;color:var(--ink2)}
 :root{--sick:#e2457a;--pto:#7c5ce6;--ot:#e0a106}
-.notes{display:grid;gap:8px;margin-top:16px}
+.notes{display:grid;gap:8px;margin:4px 0 6px}
+.yr{flex-wrap:wrap}
+.help{position:relative;font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--accent);background:none;color:var(--accent)}
+.help.need{background:var(--accent);color:#fff}
+.help.warn::after{content:'';position:absolute;top:-3px;right:-3px;width:12px;height:12px;border-radius:50%;background:#d97706;box-shadow:0 0 0 2px var(--bg)}
+.dlg .card.hcard{max-width:560px;width:100%;max-height:calc(100vh - 40px);overflow:auto;padding:18px}
+.hcard h3{font-size:17px;margin:18px 0 6px}.hcard h3:first-child{margin-top:0}
+.hcard ol,.hcard ul{margin:0;padding-left:20px;line-height:1.45}.hcard li{margin:4px 0}
+.hcard p{margin:6px 0;line-height:1.45}
+.hcard .hrs{width:100%;border-collapse:collapse;font-size:15px;margin:4px 0}
+.hcard .hrs td{padding:6px 0;border-bottom:1px solid var(--line)}.hcard .hrs td+td{text-align:right;white-space:nowrap;padding-left:10px}
+.hcard .sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:8px}
+.hcard .top{position:sticky;top:-18px;margin:-18px -18px 8px;padding:14px 18px 10px;background:var(--bg);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
 .note{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--card);font-size:15px;line-height:1.35}
 .note i{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px}
 .note b{font-weight:700}.note.warn{box-shadow:inset 0 0 0 1.5px #d97706}
@@ -94,13 +106,12 @@ button.link{border:0;background:none;color:var(--accent);font:inherit;font-weigh
 <main>
   <h1>Work rotation &amp; pay estimator</h1>
   <section id="status"></section>
-  <section class="notes" id="notes" aria-live="polite"></section>
-
   <div class="yr">
     <button class="step" id="prev" aria-label="Previous year">▼</button>
     <span class="now" id="yr"></span>
     <button class="step" id="next" aria-label="Next year">▲</button>
-    <button class="link" id="thisYr" style="margin-left:auto">Back to this year</button>
+    <button class="help" id="helpBtn" aria-haspopup="dialog">How to use</button>
+    <button class="link" id="thisYr" style="margin-left:auto">This year</button>
   </div>
   <div class="legend">
     <span><i class="w"></i>At work</span><span><i style="box-shadow:inset 0 0 0 1.5px var(--ink2)"></i>Home</span>
@@ -154,6 +165,58 @@ button.link{border:0;background:none;color:var(--accent);font:inherit;font-weigh
   <div class="quick"><button data-q="x:4" class="qx">Extra 4</button><button data-q="x:2" class="qx">Extra 2</button><button data-q="sick:12">Sick 12</button><button data-q="sick:8">Sick 8</button><button data-q="pto:12">PTO 12</button><button data-q="pto:8">PTO 8</button></div>
   <div id="lvBal" class="hint" style="margin:10px 0 0"></div>
   <div class="row"><button class="link" id="lvClear">Clear day</button><span style="flex:1"></span><button class="link" id="lvNo">Cancel</button><button class="link" id="lvYes">Save</button></div>
+</div></div>
+<div class="dlg" id="help" role="dialog" aria-modal="true" aria-labelledby="helpT"><div class="card hcard">
+  <div class="top"><b id="helpT" style="font-size:19px">How to use</b><button class="link" id="helpX">Close</button></div>
+  <h3>Right now</h3>
+  <section class="notes" id="notes" aria-live="polite"></section>
+
+  <h3>1. Set up your rotation</h3>
+  <ol>
+    <li>Under the calendar's legend, pick <b>28 on / 28 off</b> or <b>21 on / 21 off</b>.</li>
+    <li>Set <b>Travel out</b> to the Sunday you next leave for work. That day is your travel day out.</li>
+    <li>The app fills in every hitch from there, forward and back: travel out, the work days, then a travel day home, repeating every 8 weeks (28/28) or 6 weeks (21/21).</li>
+  </ol>
+
+  <h3>2. Fix any day that's different</h3>
+  <p>With <b>Change the day</b> selected, tap a day to step it through:</p>
+  <p><span class="sw w"></span>at work → <span class="sw" style="box-shadow:inset 0 0 0 1.5px var(--ink2)"></span>home → <span class="sw t"></span>travel day → <span class="sw H"></span>holiday at home → <span class="sw W"></span>holiday worked → back to at work.</p>
+  <p>A small dot marks days you changed. <b>Undo my changes</b> (next to Travel out) puts the whole calendar back to the plain rotation.</p>
+
+  <h3>3. Holidays</h3>
+  <p>Green days are paid holidays, already filled in: New Year's Day, Memorial Day, July 4, Labor Day, Thanksgiving and the day after, and the Christmas week (Mon–Fri). Holiday pay counts whether you work it or not. If your company's list is different, tap days to add or remove holidays.</p>
+
+  <h3>4. Enter your hourly rate</h3>
+  <p>Scroll to <b>Projected income</b> at the bottom and type your base hourly rate (before taxes). The total is for the year you're looking at. Paid hours per day:</p>
+  <table class="hrs">
+    <tr><td><span class="sw w"></span>Work day</td><td>12 hrs</td></tr>
+    <tr><td><span class="sw t"></span>Travel day</td><td>8 hrs</td></tr>
+    <tr><td><span class="sw H"></span>Holiday at home</td><td>8 hrs</td></tr>
+    <tr><td><span class="sw W"></span>Holiday at work</td><td>20 hrs</td></tr>
+    <tr><td><span class="sw T"></span>Holiday on a travel day</td><td>16 hrs</td></tr>
+  </table>
+
+  <h3>5. Sick time and paid time off</h3>
+  <ul>
+    <li>You get <b>40 hrs of sick time</b> a year and <b>160 hrs of PTO</b> a year (earned at 3.07 hrs per week).</li>
+    <li>To count all of it, tick <b>Use all sick time</b> and/or <b>Use all paid time off</b> under the hourly rate.</li>
+    <li>To claim it on certain days instead, switch <b>Tap a day to</b> to <b>Add sick / PTO</b>, tap the day and enter the hours. Pink dots mark sick time and purple dots mark PTO.</li>
+    <li><b>Right now</b> at the top of this window shows how much you have left.</li>
+  </ul>
+
+  <h3>6. Overtime (optional)</h3>
+  <ul>
+    <li>Tick <b>Overtime</b> if you're paid time and a half past 40 hrs in a week (Sunday–Saturday).</li>
+    <li>Work, travel and extra hours count toward the 40. Holiday, sick and PTO pay are straight time and don't count.</li>
+    <li>A full 7-day week of 12-hour days is 84 hrs: 40 regular and 44 overtime.</li>
+    <li>With overtime on, <b>Add sick / PTO / extra hrs</b> lets you add extra hours worked to any day (amber dot).</li>
+  </ul>
+
+  <h3>7. Other years</h3>
+  <p>Use <b>▼ ▲</b> beside the year to plan any year ahead, with no end year. <b>This year</b> jumps back.</p>
+
+  <h3>Your data</h3>
+  <p>Everything is saved in this browser or on this phone only. Nothing is sent anywhere. Pay figures are estimates before taxes.</p>
 </div></div>
 <div class="dlg" id="dlg"><div class="card"><div id="dlgText"></div><div class="row"><button class="link" id="dlgNo">Cancel</button><button class="link" id="dlgYes">Undo them</button></div></div></div>
 <script>
@@ -317,7 +380,9 @@ function render() {
   }
   // getting started: shown until a travel-out date and a rate are set
   if (!S.rate) notes.unshift(['var(--accent)', '<b>Enter your hourly rate</b> in Projected income at the bottom to see your pay.', '']);
-  if (S.fresh) notes.unshift(['var(--accent)', `<b>Set up your rotation:</b> pick 28 or 21 days and the Sunday you next travel out (below the year). It's set to ${fmt(day(S.anchor))} for now.`, '']);
+  if (S.fresh) notes.unshift(['var(--accent)', `<b>Set up your rotation:</b> pick 28 or 21 days and the Sunday you next travel out (step 1 below). It's set to ${fmt(day(S.anchor))} for now.`, '']);
+  $('#helpBtn').classList.toggle('need', !!(S.fresh || !S.rate));
+  $('#helpBtn').classList.toggle('warn', notes.some(n => n[3]));
   $('#notes').innerHTML = notes.map(([col, main, small, warn]) => `<div class="note${warn ? ' warn' : ''}"><i style="background:${col}"></i><div>${main}${small ? `<small>${small}</small>` : ''}</div></div>`).join('');
   document.querySelectorAll('#mode button').forEach(b => b.classList.toggle('on', b.dataset.m === mode));
   $('#modeHint').innerHTML = mode === 'day'
@@ -329,7 +394,7 @@ function render() {
   // year controls
   $('#yr').textContent = year;
   $('#prev').disabled = year <= FIRST_YEAR;
-  $('#thisYr').style.visibility = year === TODAY.getFullYear() ? 'hidden' : 'visible';
+  $('#thisYr').style.display = year === TODAY.getFullYear() ? 'none' : '';
   $('#anchor').value = S.anchor;
   document.querySelectorAll('#rot button').forEach(b => b.classList.toggle('on', +b.dataset.r === S.rot));
   $('#every').textContent = `then every ${S.rot * 2 / 7} weeks`;
@@ -445,6 +510,11 @@ $('#rot').addEventListener('click', e => { const b = e.target.closest('[data-r]'
 $('#rate').onchange = e => { const v = parseFloat(e.target.value); if (v >= 0) { S.rate = Math.round(v * 100) / 100; save(); render(); } };
 $('#undo').onclick = () => { $('#dlgText').textContent = `Undo all ${Object.keys(S.edits).length} days you changed?`; $('#dlg').classList.add('on'); };
 $('#dlgNo').onclick = () => $('#dlg').classList.remove('on');
+const closeHelp = () => { $('#help').classList.remove('on'); $('#helpBtn').focus(); };
+$('#helpBtn').onclick = () => { $('#help').classList.add('on'); $('#help .hcard').scrollTop = 0; $('#helpX').focus(); };
+$('#helpX').onclick = closeHelp;
+$('#help').onclick = e => { if (e.target.id === 'help') closeHelp(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#help').classList.contains('on')) closeHelp(); });
 $('#dlgYes').onclick = () => { S.edits = {}; save(); $('#dlg').classList.remove('on'); render(); };
 
 render();
